@@ -174,12 +174,16 @@ async def callback_painel(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text(f"❌ Erro ao buscar usuários: {e}")
             return
 
+            # Define a mensagem com o novo aviso
         mensagem = (
             "🛠️ <b>Aviso de Manutenção</b>\n\n"
-            "Olá! Estamos passando por uma rápida manutenção para melhorar o nosso sistema. "
+            "Olá! Estamos passando por uma rápida manutenção para melhorar o nosso sistema.\n\n"
+            "⚠️ <b>ATENÇÃO:</b>\n"
+            "Após a manutenção, acesse os <b>três pontinhos</b> e clique em <b>Limpar Histórico</b> (em inglês: <i>Clear History</i>), e em seguida clique em <b>/start</b> (Iniciar).\n\n"
             "<b>Desculpe o transtorno</b>, em breve estaremos de volta com tudo funcionando perfeitamente para você!"
         )
 
+        # Avisa o admin que o envio começou
         await query.message.reply_text(f"⏳ Enviando alerta para {len(usuarios_unicos)} usuários...")
 
         sucesso = 0
@@ -187,10 +191,11 @@ async def callback_painel(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 await context.bot.send_message(chat_id=uid, text=mensagem, parse_mode="HTML")
                 sucesso += 1
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(0.05)  # Pausa para não ser bloqueado pelo Telegram
             except Exception:
-                pass
+                pass  # Ignora se o usuário tiver bloqueado o bot
 
+        # Finaliza avisando quantos receberam
         await query.message.reply_text(f"✅ Alerta enviado com sucesso para {sucesso} usuários.")
         return
 
