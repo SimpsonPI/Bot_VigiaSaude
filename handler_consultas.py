@@ -73,15 +73,18 @@ def _montar_msg_html(
     cbo = "Não informado"
     procedimento = "Não informado"
 
+    # 1. Tenta puxar os dados do banco de dados
     if reg_db and isinstance(reg_db, dict):
         cartao_sus_raw = reg_db.get("numero_sus") or reg_db.get("cartao_sus") or ""
-        nome_paciente_raw = reg_db.get("nome_paciente") or ""
+        nome_paciente_raw = reg_db.get("nome_paciente") or "Não informado"
         cbo = reg_db.get("cbo") or cbo
         procedimento = reg_db.get("procedimento") or procedimento
 
+    # 2. Mascara os dados
     nome_exibicao = _mascarar_nome_custom(nome_paciente_raw)
     cartao_sus_exibicao = _mascarar_sus_custom(cartao_sus_raw) if cartao_sus_raw else "Não informado"
 
+    # 3. Processa o resultado do scraper
     if isinstance(resultado, dict) and resultado.get("sucesso"):
         situacao = resultado.get("situacao") or "Informada no portal"
         posicao = resultado.get("posicao_fila") or "Não informada"
@@ -92,15 +95,26 @@ def _montar_msg_html(
         endereco = resultado.get("endereco")
         telefone = resultado.get("telefone")
     else:
-        situacao = "Não encontrada / Indisponível"
+        # Diferencia erro de servidor de regulação não encontrada
+        erro_msg = resultado.get("mensagem") if isinstance(resultado, dict) else "Erro desconhecido"
+
+        if "HTTP" in str(erro_msg) or "conexão" in str(erro_msg) or "timeout" in str(erro_msg).lower():
+            situacao = "⚠️ Portal Instável"
+            alerta = (
+                "O portal do governo encontra-se fora do ar no momento. Por favor, tente novamente em alguns minutos."
+            )
+        else:
+            situacao = "Não encontrada"
+            alerta = erro_msg
+
         posicao = "Não informada"
         previsao = "Não informada"
-        alerta = resultado.get("mensagem") if isinstance(resultado, dict) else None
         data_consulta = None
         estabelecimento = None
         endereco = None
         telefone = None
 
+    # 4. Monta a lista de linhas da mensagem
     linhas = [
         titulo,
         "",
