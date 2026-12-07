@@ -32,7 +32,8 @@ async def executar_varredura_automatica(context: ContextTypes.DEFAULT_TYPE):
         for reg in regulacoes:
             num_reg = reg.get("numero_reg") or reg.get("numero_regulacao") or reg.get("id_regulacao")
             chat_id = reg.get("chat_id") or reg.get("id_do_chat") or reg.get("telegram_id")
-            status_antigo = reg.get("status_anterior") or reg.get("status_atual") or "PENDENTE"
+                        status_antigo = reg.get("status_anterior_cidadao") or reg.get("status_atual") or "PENDENTE"
+            posicao_antiga = reg.get("posicao_anterior") # <-- LÊ A POSIÇÃO ANTIGA DO BANCO
 
             if not num_reg or not chat_id:
                 continue
@@ -45,18 +46,31 @@ async def executar_varredura_automatica(context: ContextTypes.DEFAULT_TYPE):
 
             if isinstance(resultado_fms, dict) and resultado_fms.get("sucesso"):
                 status_novo = resultado_fms.get("situacao") or "Informada no portal"
+                posicao_nova = resultado_fms.get("posicao_fila") # <-- LÊ A POSIÇÃO NOVA DO PORTAL
             else:
                 status_novo = None
+                posicao_nova = None
 
-            if status_novo and str(status_novo).strip().upper() != str(status_antigo).strip().upper():
+            # Verifica se o status mudou OU se a posição mudou
+            mudou_status = status_novo and str(status_novo).strip().upper() != str(status_antigo).strip().upper()
+            mudou_posicao = posicao_nova and str(posicao_nova).strip() != str(posicao_antiga).strip()
+
+            if mudou_status or mudou_posicao:
                 try:
                     if asyncio.iscoroutinefunction(atualizar_campo_regulacao):
                         await atualizar_campo_regulacao(num_reg, "status_anterior", status_novo)
+                        if posicao_nova:
+                            await atualizar_campo_regulacao(num_reg, "posicao_anterior", posicao_nova)
                     else:
-                        atualizar_campo_regulacao(num_reg, "status_anterior", status_novo)
-                    logger.info(f"Status da regulação {num_reg} atualizado no Supabase para: {status_novo}")
+                        atualizar_campo_regulacao(num_reg, "status_anterior_cidadao", status_novo)
+                        if posicao_nova:
+                            atualizar_campo_regulacao(num_reg, "posicao_anterior", posicao_nova)
+                            
+                    logger.info(f"Regulação {num_reg} atualizada. Status: {status_novo} | Posição: {posicao_nova}")
                 except Exception as err_upd:
-                    logger.error(f"Erro ao atualizar status no Supabase: {err_upd}")
+                    logger.error(f"Erro ao atualizar no Supabase: {err_upd}")
+
+                # O resto do código que envia a mensagem no Telegram continua igual...
 
                 nome_paciente = reg.get("nome_paciente") or "Não informado"
                 cartao_sus = reg.get("numero_sus") or "Não informado"
