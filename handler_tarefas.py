@@ -32,8 +32,8 @@ async def executar_varredura_automatica(context: ContextTypes.DEFAULT_TYPE):
         for reg in regulacoes:
             num_reg = reg.get("numero_reg") or reg.get("numero_regulacao") or reg.get("id_regulacao")
             chat_id = reg.get("chat_id") or reg.get("id_do_chat") or reg.get("telegram_id")
-                        status_antigo = reg.get("status_anterior_cidadao") or reg.get("status_atual") or "PENDENTE"
-            posicao_antiga = reg.get("posicao_anterior") # <-- LÊ A POSIÇÃO ANTIGA DO BANCO
+            status_antigo = reg.get("status_anterior_cidadao") or reg.get("status_atual") or "PENDENTE"
+            posicao_antiga = reg.get("posicao_anterior")  # <-- LÊ A POSIÇÃO ANTIGA DO BANCO
 
             if not num_reg or not chat_id:
                 continue
@@ -46,7 +46,7 @@ async def executar_varredura_automatica(context: ContextTypes.DEFAULT_TYPE):
 
             if isinstance(resultado_fms, dict) and resultado_fms.get("sucesso"):
                 status_novo = resultado_fms.get("situacao") or "Informada no portal"
-                posicao_nova = resultado_fms.get("posicao_fila") # <-- LÊ A POSIÇÃO NOVA DO PORTAL
+                posicao_nova = resultado_fms.get("posicao_fila")  # <-- LÊ A POSIÇÃO NOVA DO PORTAL
             else:
                 status_novo = None
                 posicao_nova = None
@@ -65,7 +65,7 @@ async def executar_varredura_automatica(context: ContextTypes.DEFAULT_TYPE):
                         atualizar_campo_regulacao(num_reg, "status_anterior_cidadao", status_novo)
                         if posicao_nova:
                             atualizar_campo_regulacao(num_reg, "posicao_anterior", posicao_nova)
-                            
+
                     logger.info(f"Regulação {num_reg} atualizada. Status: {status_novo} | Posição: {posicao_nova}")
                 except Exception as err_upd:
                     logger.error(f"Erro ao atualizar no Supabase: {err_upd}")
