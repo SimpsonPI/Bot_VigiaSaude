@@ -100,22 +100,66 @@ async def receber_nascimento(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def receber_cbo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if await verificar_se_e_menu_e_executar(update, context):
         return ConversationHandler.END
-    cbo = update.message.text.strip()
-    # 🔒 Sanitização
-    cbo = cbo.replace("<", "").replace(">", "").replace("&", "&amp;")[:80]
-    context.user_data["cbo"] = cbo
-    context.user_data["cbo"] = formatar_maiusculo(cbo) if cbo != "0" else ""
-    await update.message.reply_text("Qual a descrição do <b>Procedimento/Exame</b>?", parse_mode="HTML")
+
+    valor = update.message.text.strip()
+
+    if valor == "0":
+        context.user_data["cbo"] = ""
+    else:
+        context.user_data["cbo"] = formatar_maiusculo(valor)
+
+    # Prepara a pergunta do Tipo de Atendimento
+    texto_pergunta = "Qual é o <b>Tipo de Atendimento</b> desta regulação?"
+    teclado = [
+        [InlineKeyboardButton("🩺 Consulta", callback_data="tipo_consulta")],
+        [InlineKeyboardButton("🔬 Exame", callback_data="tipo_exame")],
+    ]
+
+    await update.message.reply_text(texto_pergunta, reply_markup=InlineKeyboardMarkup(teclado), parse_mode="HTML")
+
     return ETAPA_PROCEDIMENTO
 
 
 async def receber_procedimento(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if await verificar_se_e_menu_e_executar(update, context):
         return ConversationHandler.END
-    procedimento = update.message.text.strip()
-    # 🔒 Sanitização
-    procedimento = procedimento.replace("<", "").replace(">", "").replace("&", "&amp;")[:80]
+
+    query = update.callback_query
+    if query:
+        await query.answer()
+        if query.data == "tipo_consulta":
+            procedimento = "CONSULTA"
+        elif query.data == "tipo_exame":
+            procedimento = "EXAME"
+        else:
+            return ETAPA_PROCEDIMENTO
+        # Se veio de botão, a mensagem está em query.message
+        chat_id = query.message.chat_id
+        reply_method = query.message.reply_text
+    else:
+        procedimento = formatar_maiusculo(update.message.text.strip())
+        # Se veio de texto, a mensagem está em update.message
+        chat_id = update.message.chat_id
+        reply_method = update.message.reply_text
+
     context.user_data["procedimento"] = procedimento
+
+    # Fluxo original do Premium: envia o Termo LGPD
+    teclado_lgpd = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("✅ Aceitar e Finalizar", callback_data="aceitar_lgpd")],
+            [InlineKeyboardButton("❌ Cancelar Cadastro", callback_data="cancelar_cadastro")],
+        ]
+    )
+
+    await reply_method(
+        "🛡️ <b>TERMO DE CONSENTIMENTO LGPD</b>\n\n"
+        "Para prosseguir com o monitoramento automático, autorizo o armazenamento dos dados fornecidos exclusivamente para finalidades de consulta pública no sistema FMS Piauí.\n\n"
+        f"{DISCLAIMER_TEXTO}\n\nVocê aceita o termo?",
+        parse_mode="HTML",
+        reply_markup=teclado_lgpd,
+    )
+    return ETAPA_LGPD
 
 
 async def iniciar_cadastro_manual(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -539,38 +583,30 @@ async def receber_regulacao(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     return ETAPA_NOME  # <-- Retorna para a etapa do Nome
 
 
-async def receber_cbo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    if await verificar_se_e_menu_e_executar(update, context):
-        return ConversationHandler.END
-
-    valor = update.message.text.strip()
-
-    if valor == "0":
-        context.user_data["cbo"] = ""
-        await update.message.reply_text(
-            "⏭️ <b>Especialidade pulada.</b>\n\n"
-            "Agora informe a <b>descrição do Procedimento/Exame</b>:\n"
-            "<i>(Consulta ou Exame)</i>",
-            parse_mode="HTML",
-        )
-        return ETAPA_PROCEDIMENTO
-
-    context.user_data["cbo"] = formatar_maiusculo(valor)
-
-    await update.message.reply_text(
-        f"✅ <b>Especialidade registrada:</b> {formatar_maiusculo(valor)}\n\n"
-        "Agora informe a <b>descrição do Procedimento/Exame</b>:\n"
-        "<i>(Ex: Consulta ou Exame)</i>",
-        parse_mode="HTML",
-    )
-    return ETAPA_PROCEDIMENTO
-
-
 async def receber_procedimento(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if await verificar_se_e_menu_e_executar(update, context):
         return ConversationHandler.END
-    context.user_data["procedimento"] = update.message.text.strip()
 
+    query = update.callback_query
+    if query:
+        await query.answer()
+        if query.data == "tipo_consulta":
+            procedimento = "CONSULTA"
+        elif query.data == "tipo_exame":
+            procedimento = "EXAME"
+        else:
+            return ETAPA_PROCEDIMENTO
+
+        # Se veio de botão, usa o reply da mensagem do botão
+        reply_target = query.message
+    else:
+        procedimento = formatar_maiusculo(update.message.text.strip())
+        # Se veio de texto, usa o reply da mensagem normal
+        reply_target = update.message
+
+    context.user_data["procedimento"] = procedimento
+
+    # Envia o Termo LGPD
     teclado_lgpd = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("✅ Aceitar e Finalizar", callback_data="aceitar_lgpd")],
@@ -578,7 +614,7 @@ async def receber_procedimento(update: Update, context: ContextTypes.DEFAULT_TYP
         ]
     )
 
-    await update.message.reply_text(
+    await reply_target.reply_text(
         "🛡️ <b>TERMO DE CONSENTIMENTO LGPD</b>\n\n"
         "Para prosseguir com o monitoramento automático, autorizo o armazenamento dos dados fornecidos exclusivamente para finalidades de consulta pública no sistema FMS Piauí.\n\n"
         f"{DISCLAIMER_TEXTO}\n\nVocê aceita o termo?",
